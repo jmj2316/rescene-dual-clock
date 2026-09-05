@@ -1,0 +1,23 @@
+{
+  "title": "Rescene: a dual-clock wrapper for stable, calibrated climate emulation with a frozen neural weather operator",
+  "upload_type": "software",
+  "license": "MIT",
+  "version": "1.0.0",
+  "creators": [
+    {
+      "name": "Cheon, Minjong"
+    }
+  ],
+  "description": "<p>Code and analysis artefacts for the Rescene / Dual-Clock study.</p><p>A strictly frozen 6-hourly patch-ViT weather backbone (Stormbreaker-5; ERA5 1.5&deg;, 120&times;240, 69 variables) is wrapped in a 0.4 M-parameter corrector: a deterministic <em>slow clock</em> (0.33 M) that blends the state toward the day-of-year climatology, and a generative <em>SpectralGenHead</em> (0.06 M) that injects a spectrally shaped, band-limited (total wavenumber k &le; 20) stochastic perturbation at every step, trained with the energy score. Together they give a free run that is stable indefinitely, spectrally realistic across scales, and calibrated in Z500, T2m and MSLP. Because each 6-hour step decomposes exactly into trunk + slow-clock + perturbation increments, the Z500 energy budget can be measured band by band: at k &ge; 40 the frozen trunk supplies ~28&times; more energy than the perturbation, a directly measured forward cascade in a network never trained to have one.</p><p>The archive contains the code release, the manuscript draft and figure captions, the paper figures, summary result tables (JSON/CSV), the trained slow-clock checkpoint, and training/analysis logs. ERA5 shards, normalisation constants, the WeatherBench-2 climatology and the frozen backbone checkpoint are <strong>not</strong> included; see the README for how to obtain them.</p>",
+  "keywords": [
+    "climate emulation",
+    "neural weather model",
+    "autoregressive rollout stability",
+    "ensemble calibration",
+    "energy score",
+    "energy cascade",
+    "ERA5",
+    "vision transformer"
+  ],
+  "access_right": "open"
+}

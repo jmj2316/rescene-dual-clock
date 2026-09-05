@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite both the software and the paper."
+title: "Rescene: a dual-clock wrapper for stable, calibrated climate emulation with a frozen neural weather operator"
+abstract: >-
+  Code accompanying the Rescene / Dual-Clock study: a strictly frozen 6-hourly
+  patch-ViT weather backbone (Stormbreaker-5; ERA5 1.5 deg, 120x240, 69
+  variables) wrapped in a 0.4 M-parameter corrector consisting of a
+  deterministic slow clock and a generative SpectralGenHead trained with the
+  energy score. The wrapper yields stable, spectrally realistic and calibrated
+  free-running climate emulation, and makes the frozen operator's energy
+  cascade directly measurable band by band.
+type: software
+authors:
+  - family-names: Cheon
+    given-names: Minjong
+version: 1.0.0
+date-released: "2026-09-05"
+license: MIT
+keywords:
+  - climate emulation
+  - neural weather model
+  - autoregressive rollout stability
+  - ensemble calibration
+  - energy score
+  - energy cascade
+  - ERA5

@@ -1,0 +1,64 @@
+# ---- data (never commit) ----
+*.h5
+*.hdf5
+*.nc
+*.nc4
+*.grib
+*.grb
+*.grib2
+*.zarr/
+*.npz
+*.npy
+*.parquet
+stormer_data_h5df_1.5deg/
+normalization_constants/
+wb2_climatology_*/
+ifs_s2s_npz/
+
+# ---- model checkpoints ----
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.bak
+checkpoints/
+ema_checkpoints/
+
+# ---- run outputs ----
+results/
+outputs/
+runs/
+paper_style_figures/
+*.log
+wandb/
+lightning_logs/
+tensorboard/
+events.out.tfevents.*
+
+# ---- figures / derived artefacts ----
+*.png
+*.pdf
+*.jpg
+*.jpeg
+*.svg
+*.eps
+*.gif
+
+# ---- python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.env
+.ipynb_checkpoints/
+*.ipynb
+
+# ---- editors / OS ----
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

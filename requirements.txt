@@ -1,0 +1,26 @@
+# Rescene code release — derived from the actual imports in this tree.
+# Versions are deliberately unpinned except where a floor is genuinely required;
+# the original runs used a CUDA 12.x PyTorch build in a conda environment whose
+# exact versions were not recorded in the source.
+#
+# Python >= 3.9  (PEP 585 / `from __future__ import annotations` throughout)
+
+# --- core numerics / model ---
+torch                 # everything
+torchvision           # torchvision.transforms.Normalize only
+numpy
+
+# --- backbone dependencies (stormer/models/hub/stormbreaker5_b.py, weather_embedding.py) ---
+timm                  # timm.models.vision_transformer: PatchEmbed, trunc_normal_, Mlp
+xformers              # xformers.ops.memory_efficient_attention, unbind  -- CUDA-only, hard requirement
+
+# --- data I/O ---
+h5py                  # stormer/data/iterative_dataset.py  (ERA5 1.5deg HDF5 shards)
+xarray                # compare_stormer_acc.py  (WeatherBench-2 climatology NetCDF)
+netcdf4               # xarray NetCDF backend for the climatology file
+pyyaml                # analog_lrf/config.py: load_config()
+
+# --- figures ---
+matplotlib
+cartopy               # map projections in plot_fig4_climate / plot_skill_vs_climatology /
+                      # plot_generative_climate_figures / plot_rescene_architecture
