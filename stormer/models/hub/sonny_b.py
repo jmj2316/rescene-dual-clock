@@ -203,9 +203,9 @@ def _classify_variables(variables):
     return group1_vars, group2_vars
 
 
-class Stormbreaker5B(nn.Module):
+class SonnyB(nn.Module):
     """
-    Stormbreaker5 with ViT-Base configuration.
+    Sonny with ViT-Base configuration.
     StepsNet architecture with Variable-Aware Embedding.
     Splits the input into two parts (x1, x2) and processes them in two steps:
     - Step 1 (Slow Path): Process x1 with smaller network (width d1)

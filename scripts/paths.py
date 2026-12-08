@@ -15,7 +15,7 @@ Environment variables (all optional; each takes an absolute or relative path)::
                        default: $RESCENE_ROOT/normalization_constants
   RESCENE_RESULTS_DIR  root of all training / analysis outputs
                        default: $RESCENE_ROOT/results
-  RESCENE_RUN_DIR      the trained slow-clock run whose artefacts the figures use
+  RESCENE_RUN_DIR      the trained slow-clock run whose artifacts the figures use
                        default: $RESCENE_RESULTS_DIR/rescene_longterm/
                                 run_20260722_065457_season_v2
                        (that name is the run of the model reported in the paper;
@@ -26,9 +26,17 @@ Environment variables (all optional; each takes an absolute or relative path)::
                        renaming or symlinking it.)
   RESCENE_PSF_DIR      figure / cache directory inside the run
                        default: $RESCENE_RUN_DIR/paper_style_figures
-  RESCENE_EMA050       frozen Stormbreaker-5 EMA-050 backbone checkpoint
+  RESCENE_EMA050       frozen Sonny EMA-050 backbone checkpoint
                        default: $RESCENE_RESULTS_DIR/pretrain_lowres/
                                 ema_checkpoints/<run>/…_ema_epoch_050.pth
+  RESCENE_GEN_CKPT     generative head (SpectralGenHead) used for every reported
+                       ensemble result: ``train_rescene_generative.py --gen_type spectral``
+                       default: $RESCENE_RESULTS_DIR/rescene_generative/
+                                run_20260725_102306_gen_spec_v2/best.pt
+  RESCENE_GEN_AR_CKPT  AR-trained head drawn in the Fig. 1 illustration
+                       (``train_rescene_generative_ar.py``)
+                       default: $RESCENE_RESULTS_DIR/rescene_generative/
+                                run_20260725_172524_gen_ar_v2/best.pt
   RESCENE_S2S_JSON     the S2S verification table written by
                        ``scripts/compare_generative_vs_s2s.py`` and read by
                        ``plot_fig5_forecast.py`` / ``plot_s2s_honest.py`` /
@@ -56,6 +64,8 @@ __all__ = [
     "RUN_DIR",
     "PSF",
     "EMA050",
+    "GEN_CKPT",
+    "GEN_AR_CKPT",
     "S2S_JSON",
 ]
 
@@ -72,13 +82,13 @@ ROOT = _env_path("RESCENE_ROOT", Path(__file__).resolve().parents[1])
 #: ERA5 1.5 deg HDF5 shards (``train/``, ``val/``, ``test/``).
 DATA_DIR = _env_path("RESCENE_DATA_DIR", ROOT / "stormer_data_h5df_1.5deg")
 
-#: Per-variable normalisation statistics.
+#: Per-variable normalization statistics.
 NORM_DIR = _env_path("RESCENE_NORM_DIR", ROOT / "normalization_constants")
 
 #: Root of all training / analysis outputs.
 RESULTS_DIR = _env_path("RESCENE_RESULTS_DIR", ROOT / "results")
 
-#: The slow-clock run directory whose artefacts every figure script reads.
+#: The slow-clock run directory whose artifacts every figure script reads.
 RUN_DIR = _env_path(
     "RESCENE_RUN_DIR",
     RESULTS_DIR / "rescene_longterm" / "run_20260722_065457_season_v2",
@@ -87,14 +97,27 @@ RUN_DIR = _env_path(
 #: Figure / cache directory inside the run ("paper style figures").
 PSF = _env_path("RESCENE_PSF_DIR", RUN_DIR / "paper_style_figures")
 
-#: Frozen Stormbreaker-5 backbone checkpoint (not produced by any script here).
+#: Frozen Sonny backbone checkpoint (not produced by any script here).
 EMA050 = _env_path(
     "RESCENE_EMA050",
     RESULTS_DIR
     / "pretrain_lowres"
     / "ema_checkpoints"
-    / "pretrain_one_step_lowres_stormbreaker5_1.5deg_120x240"
-    / "stormbreaker5_checkpoint_ema_epoch_050.pth",
+    / "pretrain_one_step_lowres_sonny_1.5deg_120x240"
+    / "sonny_checkpoint_ema_epoch_050.pth",
+)
+
+#: Generative head behind every ensemble result in the paper (single-step energy-score
+#: training; the AR(1) time correlation is imposed at inference, ``--pert_rho 0.9``).
+GEN_CKPT = _env_path(
+    "RESCENE_GEN_CKPT",
+    RESULTS_DIR / "rescene_generative" / "run_20260725_102306_gen_spec_v2" / "best.pt",
+)
+
+#: AR-trained head, used only for the example perturbation drawn in Fig. 1.
+GEN_AR_CKPT = _env_path(
+    "RESCENE_GEN_AR_CKPT",
+    RESULTS_DIR / "rescene_generative" / "run_20260725_172524_gen_ar_v2" / "best.pt",
 )
 
 #: Canonical S2S verification table (RMSE + CRPS + ACC in one file).

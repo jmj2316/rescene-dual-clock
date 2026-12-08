@@ -1,21 +1,25 @@
 {
-  "title": "Rescene: a dual-clock wrapper for stable, calibrated climate emulation with a frozen neural weather operator",
+  "title": "Rescene: stable century-long climate emulation from a frozen weather model",
   "upload_type": "software",
   "license": "MIT",
-  "version": "1.0.0",
+  "version": "2.0.0",
+  "publication_date": "2026-12-08",
   "creators": [
     {
-      "name": "Cheon, Minjong"
+      "name": "Cheon, Minjong",
+      "affiliation": "Department of Computer Science, Korea National Open University, Seoul, South Korea",
+      "orcid": "0000-0001-7589-4078"
     }
   ],
-  "description": "<p>Code and analysis artefacts for the Rescene / Dual-Clock study.</p><p>A strictly frozen 6-hourly patch-ViT weather backbone (Stormbreaker-5; ERA5 1.5&deg;, 120&times;240, 69 variables) is wrapped in a 0.4 M-parameter corrector: a deterministic <em>slow clock</em> (0.33 M) that blends the state toward the day-of-year climatology, and a generative <em>SpectralGenHead</em> (0.06 M) that injects a spectrally shaped, band-limited (total wavenumber k &le; 20) stochastic perturbation at every step, trained with the energy score. Together they give a free run that is stable indefinitely, spectrally realistic across scales, and calibrated in Z500, T2m and MSLP. Because each 6-hour step decomposes exactly into trunk + slow-clock + perturbation increments, the Z500 energy budget can be measured band by band: at k &ge; 40 the frozen trunk supplies ~28&times; more energy than the perturbation, a directly measured forward cascade in a network never trained to have one.</p><p>The archive contains the code release, the manuscript draft and figure captions, the paper figures, summary result tables (JSON/CSV), the trained slow-clock checkpoint, and training/analysis logs. ERA5 shards, normalisation constants, the WeatherBench-2 climatology and the frozen backbone checkpoint are <strong>not</strong> included; see the README for how to obtain them.</p>",
+  "description": "<p>Code and analysis artifacts for &ldquo;Rescene: stable century-long climate emulation from a frozen weather model&rdquo;.</p><p>A strictly frozen 6-hourly patch-ViT weather backbone (Sonny; ERA5 1.5&deg;, 120&times;240, 69 variables) is wrapped in a 0.4 M-parameter corrector: a deterministic <em>slow clock</em> (0.33 M) that blends the state toward a calendar climatology, and a <em>SpectralGenHead</em> (0.06 M, energy-score trained) that draws a band-limited perturbation (total wavenumber k &le; 20) whose radial envelope is fixed to ERA5&rsquo;s measured anomaly spectrum and which is AR(1) in time at inference. The anchoring climatology is the 1979&ndash;2018 mean of 40 years; the three inference constants (<code>mid_damp</code> 0.54, T2m &times;0.70, MSLP &times;2.8) were fitted on 2019, the last training year, against a freeze rule written down beforehand, and then applied unchanged to the 2022 test year, where the 16-member ensemble has spread/skill 0.89 / 0.97 / 0.93 for Z500 / T2m / MSLP (2022-01-01 initial condition).</p><p>The release contains the trunk-only intervention test of the frozen operator&rsquo;s scale response (transfer matrices between wavenumber bands), the 10- and 100-year free-run and the 25&ndash;45 day forecast evaluations, the tuning protocol and both tuning rounds, and the scripts for every figure. Version 2.0.0 replaces the 1.0.0 constants (fitted on the test initial condition) and the four-donor-year climatology.</p><p>The archive holds the code, the manuscript draft and figure captions, the paper figures, summary result tables (JSON/CSV), the trained slow-clock and generative-head checkpoints, and training/analysis logs. ERA5 shards, normalization constants, the WeatherBench-2 climatology, the 11.6 GB climatology file and the frozen backbone checkpoint are <strong>not</strong> included; see the README for how to obtain or regenerate them.</p>",
   "keywords": [
     "climate emulation",
     "neural weather model",
     "autoregressive rollout stability",
     "ensemble calibration",
     "energy score",
-    "energy cascade",
+    "evaluation of emulators",
+    "intervention experiments",
     "ERA5",
     "vision transformer"
   ],

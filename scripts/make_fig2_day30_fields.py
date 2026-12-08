@@ -16,6 +16,7 @@ All four are anomalies from the same day-of-year climatology, so the comparison
 is exactly the quantity ACC is computed on.
 """
 from __future__ import annotations
+import random
 import argparse, math, os
 from pathlib import Path
 import sys
@@ -24,10 +25,9 @@ import numpy as np
 import torch
 from torchvision.transforms import transforms
 
-ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # scripts/ (paths.py)
+from paths import DATA_DIR, NORM_DIR, PSF, ROOT  # noqa
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from paths import DATA_DIR, NORM_DIR, PSF  # noqa
 from analog_lrf.config import DEFAULT_EMA050, MODEL_VARIABLES  # noqa
 from stormer.data.iterative_dataset import get_data_given_path  # noqa
 from stormer.models.hub.rescene_longterm import ResceneSimulator  # noqa
@@ -42,6 +42,7 @@ from compare_stormer_acc import _load_climatology_doy  # noqa
 # toward, which inflates both the apparent anomaly and the apparent ACC.
 DEFAULT_CLIM = str(ROOT / "wb2_climatology_1990_2017_1.5deg"
                    / "era5_climatology_1990_2017_240x121_dailymean.nc")
+
 
 G = 9.80665
 
@@ -65,8 +66,8 @@ def main():
     ap.add_argument("--pert_rho", type=float, default=0.9)
     ap.add_argument("--pert_kcut", type=int, default=20)
     ap.add_argument("--pert_scale", type=float, default=1.0)
-    ap.add_argument("--mid_damp", type=float, default=0.55)
-    ap.add_argument("--var_scale", default="2m_temperature=0.70,mean_sea_level_pressure=2.7")
+    ap.add_argument("--mid_damp", type=float, default=0.54)
+    ap.add_argument("--var_scale", default="2m_temperature=0.70,mean_sea_level_pressure=2.8")
     ap.add_argument("--climatology", default=DEFAULT_CLIM)
     ap.add_argument("--out", default=str(PSF / "fig2_day30_fields.npz"))
     ap.add_argument("--device", default="cuda")
@@ -74,6 +75,7 @@ def main():
 
     device = args.device
     torch.manual_seed(0)
+    random.seed(0)           # _doy_clim_norm shuffles donor years with the global RNG
     variables = list(MODEL_VARIABLES)
     jz = variables.index("geopotential_500")
     mean = np.concatenate([np.load(os.path.join(args.norm_dir, "normalize_mean.npz"))[v] for v in variables]).astype(np.float32)

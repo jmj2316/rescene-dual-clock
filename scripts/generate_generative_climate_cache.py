@@ -5,7 +5,7 @@ the generative model.
 
 Runs an N-member generative ensemble (frozen trunk + frozen slow clock + learned
 SpectralGenHead, with the tuned AR(1)/wavenumber-cut/per-variable calibration)
-for n_years and stores DAILY fields of member 0 (one realisation of the model's
+for n_years and stores DAILY fields of member 0 (one realization of the model's
 climate — the direct analogue of the deterministic run) plus the ensemble
 mean/spread, for Z500, MSLP and T2m.
 
@@ -13,6 +13,7 @@ Outputs (keys mirror nam_sam_eof_cache_v2_10y.npz / mslp_variability_cache_10y.n
   gen_z, gen_mslp, gen_t2m, gen_doy, ens_mean_z, ens_std_z, lat, lon, ...
 """
 from __future__ import annotations
+import random
 import argparse, math, os
 from pathlib import Path
 from typing import Dict
@@ -21,11 +22,11 @@ import numpy as np
 import torch
 from torchvision.transforms import transforms
 
-ROOT = Path(__file__).resolve().parents[1]
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # scripts/ (paths.py)
+from paths import DATA_DIR, NORM_DIR, PSF, ROOT  # noqa
 import sys
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from paths import DATA_DIR, NORM_DIR, PSF  # noqa
 from analog_lrf.config import DEFAULT_EMA050, MODEL_VARIABLES  # noqa
 from stormer.data.iterative_dataset import get_data_given_path  # noqa
 from stormer.models.hub.rescene_longterm import ResceneSimulator  # noqa
@@ -79,8 +80,8 @@ def main():
     ap.add_argument("--eof_cache", default=str(PSF / "nam_sam_eof_cache_v2_10y.npz"))
     ap.add_argument("--pert_kcut", type=int, default=20)
     ap.add_argument("--pert_scale", type=float, default=1.0)
-    ap.add_argument("--mid_damp", type=float, default=0.55)
-    ap.add_argument("--var_scale", default="2m_temperature=0.70,mean_sea_level_pressure=2.7")
+    ap.add_argument("--mid_damp", type=float, default=0.54)
+    ap.add_argument("--var_scale", default="2m_temperature=0.70,mean_sea_level_pressure=2.8")
     ap.add_argument("--out", default="")
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--seed", type=int, default=0)
@@ -88,6 +89,7 @@ def main():
 
     device = args.device
     torch.manual_seed(args.seed)
+    random.seed(args.seed)   # _doy_clim_norm shuffles donor years with the global RNG
     variables = list(MODEL_VARIABLES)
     vi = {v: variables.index(v) for v in FIELDS}
     mean = np.concatenate([np.load(os.path.join(args.norm_dir, "normalize_mean.npz"))[v] for v in variables]).astype(np.float32)

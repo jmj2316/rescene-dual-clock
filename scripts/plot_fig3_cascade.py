@@ -31,8 +31,10 @@ matplotlib.use("Agg")
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import npj_style as npj
-from paths import PSF, NORM_DIR
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # scripts/ (paths.py)
+from paths import NORM_DIR, PSF  # noqa
+NORM = NORM_DIR
 
 FLUX_NPZ = PSF / "spectral_flux.npz"
 FINAL = PSF / "ensemble_gen_cal.npz"
@@ -42,9 +44,9 @@ G = 9.80665
 R = 6.371e6
 
 # same palette as both parents, so the merged figure stays consistent with them
-C = {"trunk": "#2166ac", "slow": "#b2182b", "pert": "#f1a340", "total": "0.35"}
-GEN_C, ERA_C = "#2166ac", "#111111"
-BAND_C = {"lo": "#4d9221", "mid": "#f1a340", "hi": "#2166ac"}
+C = {"trunk": npj.RAW, "slow": npj.DET, "pert": npj.GEN, "total": "0.35"}   # same term colors as Fig. 3c
+GEN_C, ERA_C = npj.GEN, npj.ERA
+BAND_C = {"lo": "#F4B183", "mid": "#E07B39", "hi": "#A63A00"}
 
 BOX = dict(boxstyle="round,pad=0.22", fc="white", ec="0.6", lw=0.4)
 LW, MS = 1.1, 2.6
@@ -62,8 +64,8 @@ def band_masks(n):
 
 def load_realism():
     """Panels a, b — identical to plot_phase2_figures.load_common + fig_spectral."""
-    zmean = float(np.mean(np.load(NORM_DIR / "normalize_mean.npz")["geopotential_500"]))
-    zstd = float(np.mean(np.load(NORM_DIR / "normalize_std.npz")["geopotential_500"]))
+    zmean = float(np.mean(np.load(NORM / "normalize_mean.npz")["geopotential_500"]))
+    zstd = float(np.mean(np.load(NORM / "normalize_std.npz")["geopotential_500"]))
     era = np.load(ERA_CACHE, allow_pickle=True)
     ez = era["era_z"].astype(np.float64)
     ej = int(np.argmin(np.abs(era["lat"] - 45)))
@@ -132,23 +134,22 @@ def panel_b_bands(ax, m1, j, zmean, zstd, Pe):
 def panel_c_budget(ax, k, T, kcut):
     """Per-band energy tendency of trunk / slow clock / perturbation."""
     sel = k >= 1
-    for t, lab in [("trunk", "frozen trunk (dynamics), +"),
-                   ("slow", "slow clock (damping), −"),
-                   ("pert", "generative perturbation, +")]:
+    for t, lab in [("trunk", "Frozen trunk (positive)"),
+                   ("slow", "Slow clock (negative)"),
+                   ("pert", "Perturbation (positive)")]:
         ax.plot(k[sel], np.abs(T[t][sel]), color=C[t], lw=1.0, label=lab)
-    ax.axvline(kcut, color="0.45", ls="--", lw=0.7)
+    ax.axvline(kcut, color="0.5", ls="--", lw=0.5)
     ax.set_xscale("log")
     ax.set_yscale("log")
     # floor two decades below the lowest curve, so the lower-left legend clears the
     # high-k tails; ceiling leaves room for the "perturbation cut" label
     ax.set_ylim(6e1, 1.2e10)
-    ax.text(kcut * 1.15, 8e9, "perturbation\ncut", fontsize=npj.FS_SMALL,
-            color="0.4", va="top", linespacing=1.15)
-    ax.set_xlabel("total wavenumber $k$", labelpad=2)
-    ax.set_ylabel("|Z500 energy tendency|\n(m² s⁻² per 6 h)", labelpad=2)
-    ax.legend(loc="lower left", fontsize=npj.FS_SMALL, borderpad=0.15,
-              borderaxespad=0.25, handlelength=1.3)
-    npj.panel(ax, "c", "spectral energy budget of one step")
+    ax.text(kcut * 1.15, 8e9, "Perturbation\ncut-off", fontsize=npj.FS_SMALL,
+            color="0.35", va="top", linespacing=1.15)
+    ax.set_xlabel("Total wavenumber $k$")
+    ax.set_ylabel("|Z500 energy tendency| (m$^{2}$ s$^{-2}$ per 6 h)")
+    ax.legend(loc="lower left", handlelength=1.3)
+    npj.panel(ax, "a", "Energy budget of one step by wavenumber")
 
 
 def panel_d_abovecut(ax, k, T):
@@ -157,49 +158,39 @@ def panel_d_abovecut(ax, k, T):
     kt, tt = k[hi], T["trunk"][hi]
     neg = tt <= 0
     ax.plot(kt, np.where(neg, np.nan, tt), color=C["trunk"], lw=1.1,
-            label="frozen trunk (source)")
+            label="Frozen trunk")
     if neg.any():       # a couple of bins are weakly negative; show them, don't hide them
         ax.plot(kt[neg], np.abs(tt[neg]), "o", mfc="none", mec=C["trunk"], ms=3.2,
-                mew=0.8, label="trunk, sign reversed")
-    ax.plot(kt, np.abs(T["pert"][hi]), color=C["pert"], lw=1.1, label="|perturbation|")
+                mew=0.8, label="Frozen trunk, negative bins")
+    ax.plot(kt, np.abs(T["pert"][hi]), color=C["pert"], lw=1.1, label="|Perturbation|")
     ax.set_yscale("log")
     # floor well below the lowest |perturbation| bin, so the lower-left legend
     # sits in genuinely empty space rather than under the orange tail
     ax.set_ylim(6e1, 1e7)
-    ax.set_xlabel("total wavenumber $k$", labelpad=2)
-    ax.set_ylabel("energy tendency\n(m² s⁻² per 6 h)", labelpad=2)
-    ax.legend(loc="lower left", fontsize=npj.FS_SMALL, borderpad=0.15,
-              borderaxespad=0.25, handlelength=1.3)
-    npj.panel(ax, "d", "above the perturbation cut")
+    ax.set_xlabel("Total wavenumber $k$")
+    ax.set_ylabel("Energy tendency (m$^{2}$ s$^{-2}$ per 6 h)")
+    ax.legend(loc="lower left", handlelength=1.3)
+    npj.panel(ax, "b", "Above the perturbation cut-off")
 
 
 def panel_e_growth(ax, d, k, T):
     """Trunk fractional growth T(k)/E(k) by band, band-integrated (per-k is noisy)."""
-    bands4 = [(1, 7, "k 1–7\nplanetary"), (8, 19, "k 8–19\nsynoptic"),
-              (20, 39, "k 20–39\nmeso"), (40, 60, "k 40–60\ngrid")]
+    bands4 = [(1, 7, "k 1–7\nPlanetary"), (8, 19, "k 8–19\nSynoptic"),
+              (20, 39, "k 20–39\nMeso"), (40, 60, "k 40–60\nGrid")]
     E = d["T_base"].astype(float)
     gr = [T["trunk"][(k >= a_) & (k <= b_)].sum() / E[(k >= a_) & (k <= b_)].sum()
           for a_, b_, _ in bands4]
-    ax.bar(range(4), gr, color=C["trunk"], width=0.58)
-    # the dashed reference stops short of the right edge so its label sits in clear space
-    ax.plot([-0.5, 3.42], [gr[0], gr[0]], color="0.45", ls="--", lw=0.7)
-    ax.set_xlim(-0.55, 4.75)
-    ax.text(3.55, gr[0], "uniform-\namplifier\nreference", fontsize=npj.FS_SMALL,
-            color="0.45", ha="left", va="center", linespacing=1.15)
+    ax.plot(range(4), gr, "-", color=C["trunk"], lw=0.6, alpha=0.7)
+    ax.plot(range(4), gr, "o", color=C["trunk"], ms=4.0, mec="white", mew=0.4, zorder=3)
+    ax.axhline(gr[0], color="0.5", ls="--", lw=0.5)
+    ax.text(3.45, gr[0] * 1.3, "Uniform\namplifier", fontsize=npj.FS_SMALL, color="0.4", ha="right", va="bottom")
     ax.set_yscale("log")
-    # floor a decade below the planetary bar, so the three-line reference label can
-    # sit centred on the dashed line without running into the x tick labels
-    ax.set_ylim(2e-4, 8)
+    ax.set_ylim(5e-4, 2)
+    ax.set_xlim(-0.5, 3.5)
     ax.set_xticks(range(4))
-    ax.set_xticklabels([n for *_, n in bands4], fontsize=npj.FS_SMALL, linespacing=1.1)
-    ax.set_ylabel("trunk fractional growth\n$T(k)/E(k)$ (per 6 h)", labelpad=2)
-    for i, v in enumerate(gr):
-        ax.text(i, v * 1.30, f"{v:.3f}", ha="center", va="bottom",
-                fontsize=npj.FS_SMALL, fontweight="bold")
-    ax.text(0.015, 0.975, f"grid scale grows\n{gr[3] / gr[0]:.0f}× faster\nthan planetary",
-            transform=ax.transAxes, ha="left", va="top", fontsize=npj.FS_SMALL,
-            fontweight="bold", linespacing=1.15, bbox=BOX)
-    npj.panel(ax, "e", "scale-selective growth")
+    ax.set_xticklabels([n for *_, n in bands4], linespacing=1.1)
+    ax.set_ylabel("Trunk growth $T(k)/E(k)$ (per 6 h)")
+    npj.panel(ax, "c", "Fractional growth by band")
     return gr
 
 
@@ -207,76 +198,52 @@ def panel_f_bandtotals(ax, k, T):
     """Band totals for the three terms, with the k >= 40 trunk/|pert| callout."""
     bands = [(1, 7, "k 1–7"), (8, 19, "k 8–19"), (20, 39, "k 20–39"), (40, 60, "k 40–60")]
     x = np.arange(len(bands))
-    wd = 0.24
-    for i, (t, lab) in enumerate([("trunk", "trunk"), ("slow", "slow clock"),
-                                  ("pert", "perturbation")]):
-        vals = [T[t][(k >= a) & (k <= b)].sum() for a, b, _ in bands]
-        ax.bar(x + i * wd, vals, width=wd, color=C[t], label=lab)
-    ax.axhline(0, color="k", lw=0.5)
-    ax.set_yscale("symlog", linthresh=1e5)
-    # extra negative headroom: the k 1-7 slow-clock bar (-7.4e9) otherwise runs
-    # straight into the axis floor
-    ax.set_ylim(-6e10, 2e10)
-    ax.set_xticks(x + wd)
-    ax.set_xticklabels([n for *_, n in bands], fontsize=npj.FS_SMALL)
-    ax.set_ylabel("band total\n(m² s⁻² per 6 h)", labelpad=2)
-    # legend sits in the title band, above the data, so no bar is ever covered
-    ax.legend(loc="lower right", bbox_to_anchor=(1.0, 1.005), ncol=3,
-              fontsize=npj.FS_SMALL, borderpad=0.12, columnspacing=0.8,
-              handlelength=0.9, handletextpad=0.35)
-    npj.panel(ax, "f", "budget by band")
-
+    for i, (t_, lab) in enumerate([("trunk", "Frozen trunk"), ("slow", "Slow clock"), ("pert", "Perturbation")]):
+        v = np.array([T[t_][(k >= a) & (k <= b)].sum() for a, b, _ in bands])
+        xx = x + (i - 1) * 0.2
+        ax.plot(xx, np.abs(v), "-", color=C[t_], lw=0.6, alpha=0.6)
+        pos = v > 0
+        ax.plot(xx[pos], v[pos], "o", color=C[t_], ms=3.6, mec="white", mew=0.4, label=lab, zorder=3)
+        ax.plot(xx[~pos], -v[~pos], "o", mfc="white", mec=C[t_], mew=0.8, ms=3.4, zorder=3)
+    ax.set_yscale("log"); ax.set_ylim(5e4, 5e10)
+    ax.set_xticks(x)
+    ax.set_xticklabels([n for *_, n in bands])
+    ax.set_ylabel("|Band total| (m$^{2}$ s$^{-2}$ per 6 h)")
+    ax.legend(loc="upper right", handlelength=0.8)
+    ax.text(0.02, 0.03, "Open: negative", transform=ax.transAxes, fontsize=npj.FS_SMALL, color="0.35")
+    npj.panel(ax, "d", "Budget by band")
     r = T["trunk"][k >= 40].sum() / max(abs(T["pert"][k >= 40].sum()), 1e-30)
-    # top-RIGHT: the tall bars (both signs) are all in the k 1-7 / k 8-19 groups on
-    # the left, and the right half above ~1e9 is empty — directly over the k >= 40
-    # group the callout refers to. The bottom strip is not usable: the k 1-7 slow
-    # clock bar runs almost to the axis floor.
-    ax.text(0.975, 0.945, f"k ≥ 40:  trunk / |pert| = {r:.0f}×", transform=ax.transAxes,
-            ha="right", va="top", fontsize=npj.FS_SMALL, fontweight="bold", bbox=BOX)
+    ax.text(1.5, 2.5e5, f"Trunk / perturbation = {r:.0f} at k ≥ 40", fontsize=npj.FS_SMALL, color="0.25", ha="center")
     return r, bands
 
 
 # ----------------------------------------------------------------------- main
 def main():
     npj.use()
-    zmean, zstd, Pe, dgen = load_realism()
     dflux, k, T, kcut = load_flux()
 
-    m1 = dgen["member1_z500"]
-    lat = np.linspace(-90, 90, m1.shape[1])
-    j = int(np.argmin(np.abs(lat - 45)))
 
     # 180 x 168 mm: six ~72 x 38 mm panels in a 3 (rows) x 2 (cols) block.
     # 3x2 rather than 2x3: the log-log spectrum in a and the four two-line band
     # labels in e both need horizontal room, which a 2-column grid gives them
     # (~72 mm/panel) and a 3-column grid does not (~46 mm/panel).
-    fig = npj.figure(npj.DOUBLE, height_mm=168)
-    gs = fig.add_gridspec(3, 2, left=0.085, right=0.985, top=0.955, bottom=0.075,
-                          wspace=0.30, hspace=0.45)
+    fig = npj.figure(npj.DOUBLE, height_mm=112)
+    gs = fig.add_gridspec(2, 2, left=0.085, right=0.985, top=0.945, bottom=0.085, wspace=0.30, hspace=0.62)
+    ax_c = fig.add_subplot(gs[0, 0]); ax_d = fig.add_subplot(gs[0, 1])
+    ax_e = fig.add_subplot(gs[1, 0]); ax_f = fig.add_subplot(gs[1, 1])
 
-    ax_a = fig.add_subplot(gs[0, 0])
-    ax_b = fig.add_subplot(gs[0, 1])
-    ax_c = fig.add_subplot(gs[1, 0])
-    ax_d = fig.add_subplot(gs[1, 1])
-    ax_e = fig.add_subplot(gs[2, 0])
-    ax_f = fig.add_subplot(gs[2, 1])
-
-    # --- indirect evidence: realistic small-scale power despite the k = 20 cut
-    panel_a_spectrum(ax_a, m1, j, zmean, zstd, Pe)
-    panel_b_bands(ax_b, m1, j, zmean, zstd, Pe)
-
-    # --- direct measurement: where that small-scale energy comes from
+    # energy-tendency budget of the frozen operator (a description; the mechanism is tested in Fig 3d-i)
     panel_c_budget(ax_c, k, T, kcut)
     panel_d_abovecut(ax_d, k, T)
     gr = panel_e_growth(ax_e, dflux, k, T)
     r, bands = panel_f_bandtotals(ax_f, k, T)
 
     for ax in fig.axes:
-        ax.tick_params(length=1.8, pad=1.5)
+        ax.minorticks_off()
     npj.despine(*fig.axes)
 
 
-    npj.save(fig, PSF / "gen_fig3_cascade.png")
+    npj.save(fig, PSF / "gen_figS12_budget_detail.png")
 
     for a, b, nm in bands:
         m = (k >= a) & (k <= b)

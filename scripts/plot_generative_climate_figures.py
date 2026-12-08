@@ -9,9 +9,11 @@ generative ensemble) and the ERA5 caches, and produces:
   stability        global-mean T2m over 10 years + annual means (drift)
   NAM/SAM          leading EOFs, generative vs ERA5
 
-Everything is drawn at true final journal size (npj_style): 180 mm double column
+Everything is drawn at true final journal size (npj_style): 183 mm double column
 or 120 mm 1.5 column, <= 170 mm tall, 6-7 pt type, bold lower-case panel letters.
-Each figure is written as a 600 dpi PNG plus a vector PDF.
+Hemispheric maps are polar stereographic views cut at 20 degrees latitude, filled
+contours on discrete levels with a horizontal color bar under the map rows.
+Each figure is written as a 400 dpi PNG plus a vector PDF.
 """
 from __future__ import annotations
 import sys
@@ -20,17 +22,20 @@ import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import matplotlib.path as mpath
 import cartopy.crs as ccrs
+from cartopy.util import add_cyclic_point
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import npj_style as npj
-from paths import PSF
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # scripts/ (paths.py)
+from paths import PSF  # noqa
 GEN = PSF / "gen_climate_cache_10y.npz"
 ERA_Z = PSF / "nam_sam_eof_cache_v2_10y.npz"
 ERA_M = PSF / "mslp_variability_cache_10y.npz"
 G = 9.80665
-GEN_C, ERA_C = "#2166ac", "#111111"
+GEN_C, ERA_C = npj.GEN, npj.ERA
 
 npj.use()
 SEASONS = {"DJF": [12, 1, 2], "MAM": [3, 4, 5], "JJA": [6, 7, 8], "SON": [9, 10, 11]}
@@ -78,33 +83,57 @@ def compute_seasonal(gz, gdoy, ez, edoy):
     return seasonal_means(gz / (10 * G), gdoy), seasonal_means(ez, edoy)
 
 
+_CIRCLE = mpath.Path(np.column_stack([np.sin(np.linspace(0, 2 * np.pi, 361)),
+                                      np.cos(np.linspace(0, 2 * np.pi, 361))]) * 0.5 + 0.5)
+
+
+def polar_axes(fig, spec, north=True, edge=20.0):
+    """A round polar-stereographic map cut at `edge` degrees latitude."""
+    proj = ccrs.NorthPolarStereo(central_longitude=0) if north else ccrs.SouthPolarStereo(central_longitude=0)
+    ax = fig.add_subplot(spec, projection=proj)
+    ax.set_extent([-180, 180, edge, 90] if north else [-180, 180, -90, -edge], ccrs.PlateCarree())
+    ax.set_boundary(_CIRCLE, transform=ax.transAxes)
+    ax.spines["geo"].set_linewidth(0.4)
+    return ax
+
+
+def polar_contourf(ax, lon, lat, field, lev, cmap, extend="both"):
+    """Filled contours on discrete levels (cyclic in longitude) plus thin coastlines."""
+    f, lon_c = add_cyclic_point(np.asarray(field), coord=np.asarray(lon))
+    lon2, lat2 = np.meshgrid(lon_c, np.asarray(lat))
+    # contour in map coordinates: the generative pole row is not constant in longitude, and
+    # reprojecting lat-lon contour polygons through the pole leaves unfilled holes
+    xy = ax.projection.transform_points(ccrs.PlateCarree(), lon2, lat2)
+    cs = ax.contourf(xy[..., 0], xy[..., 1], np.asarray(f), levels=lev, cmap=cmap, extend=extend,
+                     transform=ax.projection)
+    npj.coast(ax)
+    return cs
+
+
+def row_label(ax, text, color):
+    ax.text(-0.07, 0.5, text, transform=ax.transAxes, rotation=90, va="center", ha="center",
+            fontsize=npj.FS_BODY, fontweight="bold", color=color)
+
+
 def draw_seasonal(gs_, es_, lat, lon):
-    proj = ccrs.Orthographic(central_longitude=0, central_latitude=60)
     fig = npj.figure(npj.DOUBLE, height_mm=104)
-    gs = fig.add_gridspec(2, 4, left=0.045, right=0.995, top=0.935, bottom=0.135,
-                          hspace=0.06, wspace=0.04)
-    vmn, vmx = 500, 580
+    gs = fig.add_gridspec(2, 4, left=0.032, right=0.995, top=0.955, bottom=0.115,
+                          hspace=0.13, wspace=0.06)
+    lev = npj.levels(500, 590, 18)          # 5 dam steps; the 20 N edge stays unsaturated
+    m = lat >= 15.0
     letters = "abcdefgh"
+    axes = []
     for i, s in enumerate(SEASONS):
-        for r, (arr, tag) in enumerate([(es_[s], "ERA5"), (gs_[s], "generative")]):
-            ax = fig.add_subplot(gs[r, i], projection=proj)
-            ax.set_global(); ax.coastlines(linewidth=0.25, color="0.35")
-            ac, lonc = cyclic(arr, lon)
-            lon2, lat2 = np.meshgrid(lonc, lat)
-            im = ax.contourf(lon2, lat2, ac, levels=np.linspace(vmn, vmx, 17),
-                             transform=ccrs.PlateCarree(), cmap="RdYlBu_r", extend="both")
-            npj.panel(ax, letters[r * 4 + i], dx=-0.01, dy=0.86)
-            if r == 0:
-                ax.set_title(s, fontsize=npj.FS_BODY, fontweight="bold", pad=2.5)
+        for r, (arr, tag, col) in enumerate([(es_[s], "ERA5", npj.ERA),
+                                             (gs_[s], "Generative run", npj.GEN)]):
+            ax = polar_axes(fig, gs[r, i], north=True)
+            im = polar_contourf(ax, lon, lat[m], arr[m], lev, npj.CMAP_SEQ)
+            npj.panel(ax, letters[r * 4 + i], s, dx=0.0, dy=0.94)
             if i == 0:
-                ax.text(-0.055, 0.5, tag, transform=ax.transAxes, rotation=90, va="center",
-                        ha="center", fontsize=npj.FS_BODY, fontweight="bold",
-                        color=ERA_C if r == 0 else GEN_C)
-    cax = fig.add_axes([0.37, 0.075, 0.26, 0.022])
-    cb = fig.colorbar(im, cax=cax, orientation="horizontal")
-    cb.set_label("Z500 (dam)", fontsize=npj.FS_BODY, labelpad=1.5)
-    cb.ax.tick_params(labelsize=npj.FS_SMALL, length=1.8, pad=1.5)
-    cb.outline.set_linewidth(0.4)
+                row_label(ax, tag, col)
+            axes.append(ax)
+    npj.hbar(fig, im, axes, "Z500 (dam)", pad=0.035, height=0.016, shrink=0.42,
+             ticks=np.arange(500, 591, 10), extend="both")
     npj.save(fig, PSF / "gen_fig_seasonal_globes.png")
 
 
@@ -227,58 +256,51 @@ def draw_stability(gts, ann):
 # --------------------------------------------------------------------------
 # NAM / SAM leading EOFs
 # --------------------------------------------------------------------------
-def eof1(field, lat, lo, hi):
-    m = (lat >= lo) & (lat <= hi)
-    x = field[:, m, :]
-    w = np.sqrt(np.cos(np.deg2rad(lat[m])))[None, :, None]
-    xa = (x - x.mean(0)) * w
-    F = xa.reshape(xa.shape[0], -1)
-    U, S, Vt = np.linalg.svd(F - F.mean(0), full_matrices=False)
-    p = Vt[0].reshape(x.shape[1], x.shape[2])
-    return p / np.abs(p).max(), (S[0] ** 2 / (S ** 2).sum())
+def eof1(field, doy, lat, lon, lo, hi):
+    """Leading EOF of daily anomalies after removing a three-harmonic seasonal cycle (as eval_annular_modes.py)."""
+    from eval_annular_modes import eof1 as _eof1
+    p, pc, ev, m = _eof1(field, doy, lat, lon, lo, hi)
+    return p / np.abs(p).max(), ev
 
 
 MODES = [("NAM", 20, 90, 70), ("SAM", -90, -20, -70)]
 
 
-def compute_eof(gz, ez, lat):
+def compute_eof(gz, gdoy, ez, edoy, lat, lon):
     out = {}
     for mode, lo, hi, _ in MODES:
-        for fld, tag in [(ez, "ERA5"), (gz / (10 * G), "generative")]:
-            out[(mode, tag)] = eof1(fld, lat, lo, hi)
+        for fld, doy, tag in [(ez, edoy, "ERA5"), (gz / (10 * G), gdoy, "generative")]:
+            out[(mode, tag)] = eof1(fld, doy, lat, lon, lo, hi)
+        pe, pg = out[(mode, "ERA5")][0], out[(mode, "generative")][0]
+        m = (lat >= lo) & (lat <= hi)
+        w = np.cos(np.deg2rad(lat[m]))[:, None] * np.ones_like(pe)
+        a_, b_ = pe - (pe * w).sum() / w.sum(), pg - (pg * w).sum() / w.sum()
+        r = float((w * a_ * b_).sum() / np.sqrt((w * a_ ** 2).sum() * (w * b_ ** 2).sum()))
+        out[(mode, "r")] = r
+        print(f"  {mode}: EOF1 variance ERA5 {out[(mode, 'ERA5')][1]*100:.1f}%  run {out[(mode, 'generative')][1]*100:.1f}%  pattern r {r:+.2f}", flush=True)
     return out
 
 
 def draw_eof(eofs, lat, lon):
-    fig = npj.figure(npj.ONE_HALF, height_mm=136)
-    gs = fig.add_gridspec(2, 2, left=0.075, right=0.99, top=0.955, bottom=0.105,
-                          hspace=0.10, wspace=0.05)
+    fig = npj.figure(npj.ONE_HALF, height_mm=130)
+    gs = fig.add_gridspec(2, 2, left=0.05, right=0.99, top=0.948, bottom=0.10,
+                          hspace=0.14, wspace=0.06)
     letters = [["a", "b"], ["c", "d"]]
+    lev = npj.levels(-1.0, 1.0, 20)
+    axes = []
     for c, (mode, lo, hi, clat) in enumerate(MODES):
-        for r, tag in enumerate(["ERA5", "generative"]):
-            p, ev = eofs[(mode, tag)]
-            ax = fig.add_subplot(gs[r, c], projection=ccrs.Orthographic(0, clat))
-            ax.set_global(); ax.coastlines(linewidth=0.25, color="0.35")
+        for r, (tag, col) in enumerate([("ERA5", npj.ERA), ("Generative run", npj.GEN)]):
+            p, ev = eofs[(mode, tag if r == 0 else "generative")]
+            ax = polar_axes(fig, gs[r, c], north=clat > 0)
             m = (lat >= lo) & (lat <= hi)
-            pc, lonc = cyclic(p, lon)
-            lon2, lat2 = np.meshgrid(lonc, lat[m])
-            im = ax.contourf(lon2, lat2, pc, levels=np.linspace(-1, 1, 21),
-                             transform=ccrs.PlateCarree(), cmap="RdBu_r", extend="both")
-            npj.panel(ax, letters[r][c], dx=-0.01, dy=0.87)
-            ax.text(1.0, -0.015, f"{ev*100:.0f}% var", transform=ax.transAxes,
-                    ha="right", va="top", fontsize=npj.FS_SMALL, color="0.15")
-            if r == 0:
-                ax.set_title(mode, fontsize=npj.FS_BODY, fontweight="bold", pad=2.5)
+            im = polar_contourf(ax, lon, lat[m], p, lev, npj.CMAP_DIV, extend="neither")
+            ttl = f"{mode}, EOF1 {ev*100:.0f}%" + (f", r = {eofs[(mode, 'r')]:+.2f}".replace("-", "\u2212") if r == 1 else "")
+            npj.panel(ax, letters[r][c], ttl, dx=0.0, dy=1.01)
             if c == 0:
-                ax.text(-0.045, 0.5, tag, transform=ax.transAxes, rotation=90, va="center",
-                        ha="center", fontsize=npj.FS_BODY, fontweight="bold",
-                        color=ERA_C if r == 0 else GEN_C)
-    cax = fig.add_axes([0.35, 0.042, 0.30, 0.015])
-    cb = fig.colorbar(im, cax=cax, orientation="horizontal",
-                      ticks=[-1.0, -0.5, 0.0, 0.5, 1.0])
-    cb.set_label("normalised EOF1 loading", fontsize=npj.FS_BODY, labelpad=1.5)
-    cb.ax.tick_params(labelsize=npj.FS_SMALL, length=1.8, pad=1.5)
-    cb.outline.set_linewidth(0.4)
+                row_label(ax, tag, col)
+            axes.append(ax)
+    npj.hbar(fig, im, axes, "Normalized EOF1 loading", pad=0.030, height=0.012, shrink=0.5,
+             ticks=[-1.0, -0.5, 0.0, 0.5, 1.0])
     npj.save(fig, PSF / "gen_fig_nam_sam.png")
 
 
@@ -296,7 +318,7 @@ def main():
     draw_seasonal(*compute_seasonal(gz, gdoy, ez, edoy), lat, lon)
     draw_variability(*compute_variability(gz, gdoy, ez, edoy, gm, gdoy, em, emdoy), lat, lon)
     draw_stability(*compute_stability(gt, lat))
-    draw_eof(compute_eof(gz, ez, lat), lat, lon)
+    draw_eof(compute_eof(gz, gdoy, ez, edoy, lat, lon), lat, lon)
 
 
 if __name__ == "__main__":

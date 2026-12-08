@@ -4,14 +4,14 @@
 Why: the single-step teacher-forced version never sees where a perturbation
 leads, so part of the generated spread is uninformative, and the inference-time
 constants (AR rho, wavenumber cut, per-variable amplitudes) had to be tuned by
-hand afterwards.
+hand afterward.
 
 Here the SAME operator that runs at inference is trained end-to-end over an
 unrolled trajectory:
     x_{t+1} = SlowClock(Trunk(x_t)) + s_v * LowPass_k( AR1(pert) )
 with the energy score accumulated over the rollout. The AR(1) coefficient, the
 wavenumber cut softness and the per-variable amplitudes are LEARNED (bounded
-reparameterisations), so no post-hoc calibration is needed.
+reparameterizations), so no post-hoc calibration is needed.
 
 Gradients flow through the frozen trunk (checkpointed to fit memory).
 """

@@ -16,7 +16,7 @@ if str(_ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(_ROOT / "scripts"))
 from paths import DATA_DIR, EMA050, NORM_DIR, RESULTS_DIR  # noqa: E402
 
-# Checkpoint variable order (matches EMA-050 training / compare_stormer_vs_stormbreaker5_rmse.py).
+# Checkpoint variable order (matches EMA-050 training / compare_stormer_vs_sonny_rmse.py).
 MODEL_VARIABLES: List[str] = [
     "10m_u_component_of_wind",
     "10m_v_component_of_wind",
@@ -109,7 +109,7 @@ LEAD_TIME_LABELS: Dict[str, int] = {
     "6mo": 4320,
 }
 
-# Frozen Stormbreaker-5 backbone. Default: <repo root>/results/pretrain_lowres/…;
+# Frozen Sonny backbone. Default: <repo root>/results/pretrain_lowres/…;
 # override with $RESCENE_EMA050 (or pass --ema_pth).
 DEFAULT_EMA050 = str(EMA050)
 

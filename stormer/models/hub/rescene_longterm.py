@@ -1,5 +1,5 @@
 """
-Rescene Long-Term Simulator on frozen Stormbreaker5 / EMA-050.
+Rescene Long-Term Simulator on frozen Sonny / EMA-050.
 
 Fast clock  : frozen EMA-050 one-step (6h) AR trunk
 Slow clock  : learnable post-step corrector (season_v2)
@@ -330,8 +330,8 @@ class ResceneSimulator(nn.Module):
     ) -> torch.Tensor:
         """One residual AR step → next absolute state in *input-normalized* space.
 
-        Stormbreaker5 was trained with ``time_interval = hours / 10`` (see
-        ``inference_stormbreaker5_1.5deg.rollout_ensemble``).
+        Sonny was trained with ``time_interval = hours / 10`` (see
+        ``inference_sonny_1.5deg.rollout_ensemble``).
         """
         if not getattr(self, "_has_norm", False):
             raise RuntimeError("Call set_norm_stats(...) before trunk_step")

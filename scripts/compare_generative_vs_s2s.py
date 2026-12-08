@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """S2S verification of the GENERATIVE ensemble, same protocol as the
-deterministic Rescene-vs-IFS comparison (many ICs, leads 25-45 d, ECMWF IFS S2S and
+deterministic Dual-vs-IFS comparison (many ICs, leads 25-45 d, ECMWF IFS S2S and
 climatology as references).
 
 Per IC and lead we score:
-  ens-mean RMSE  (comparable to the deterministic Rescene and to IFS)
-  member RMSE    (a single realisation — the honest "one forecast" number)
+  ens-mean RMSE  (comparable to the deterministic Dual and to IFS)
+  member RMSE    (a single realization — the "one forecast" number)
   CRPS           (probabilistic; ensemble vs climatology distribution)
   spread/skill
 
@@ -14,7 +14,7 @@ Ensemble members share the batch dimension; the generative head is applied every
 identical to the tuned inference configuration.
 """
 from __future__ import annotations
-import argparse, json, math, os
+import argparse, json, math, os, random
 from glob import glob
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -23,11 +23,11 @@ import numpy as np
 import torch
 from torchvision.transforms import transforms
 
-ROOT = Path(__file__).resolve().parents[1]
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # scripts/ (paths.py)
+from paths import DATA_DIR, NORM_DIR, PSF, ROOT  # noqa
 import sys
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from paths import DATA_DIR, NORM_DIR, S2S_JSON  # noqa
 from analog_lrf.config import DEFAULT_EMA050, MODEL_VARIABLES  # noqa
 from stormer.data.iterative_dataset import get_data_given_path  # noqa
 from stormer.models.hub.rescene_longterm import ResceneSimulator  # noqa
@@ -92,14 +92,12 @@ def main():
     ap.add_argument("--pert_rho", type=float, default=0.9)
     ap.add_argument("--pert_kcut", type=int, default=20)
     ap.add_argument("--pert_scale", type=float, default=1.0)
-    ap.add_argument("--mid_damp", type=float, default=0.55)
-    ap.add_argument("--var_scale", default="2m_temperature=0.70,mean_sea_level_pressure=2.7")
-    ap.add_argument("--out", default=str(S2S_JSON),
-                    help="S2S verification table (RMSE + CRPS + ACC). This single file is "
-                         "read by plot_fig5_forecast.py, plot_s2s_honest.py and "
-                         "plot_gen_vs_s2s.py; override the location with $RESCENE_S2S_JSON.")
+    ap.add_argument("--mid_damp", type=float, default=0.54)
+    ap.add_argument("--var_scale", default="2m_temperature=0.70,mean_sea_level_pressure=2.8")
+    ap.add_argument("--out", default=str(PSF / "gen_vs_s2s.json"))
     ap.add_argument("--device", default="cuda")
     args = ap.parse_args()
+    random.seed(0); torch.manual_seed(0)   # _doy_clim_norm shuffles donor years with the global RNG
 
     device = args.device
     variables = list(MODEL_VARIABLES)
@@ -137,7 +135,7 @@ def main():
     max_steps = max(lead_hours) // 6
     ics = [fi for fi in sorted(by_idx) if all((fi + s) in by_idx for s in range(1, max_steps + 1))]
     # keep only ICs for which the IFS S2S file exists (weekly inits), so the
-    # comparison is like-for-like with the deterministic Rescene-vs-IFS study
+    # comparison is like-for-like with the deterministic Dual-vs-IFS study
     def has_ifs(fi):
         st = f"{args.year}{int(_doy_from_file_idx(fi)):03d}"
         return os.path.exists(npz_path_for_init_lead(args.ifs_npz_dir, st, lead_hours[0]))

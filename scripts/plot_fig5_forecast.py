@@ -1,31 +1,27 @@
 #!/usr/bin/env python3
-"""Figure 5 — a calibrated ensemble, and why RMSE must not be read as skill.
+"""Figure 5 — calibration, and what RMSE and ACC show at 25-45 days.
 
-Two strands, laid out top-to-bottom so they cannot be conflated:
+Two blocks:
 
-  block 1 (a-c)  The ensemble is genuinely CALIBRATED. Spread/skill settles at
+  block 1 (a-c)  Calibration of the 16-member ensemble. Spread/skill settles at
                  0.8-1.0 from day 7, CRPS saturates rather than drifting, and the
-                 Z500 rank histogram is close to flat. This is a real capability
-                 the deterministic model does not have.
+                 Z500 rank histogram is close to flat.
 
-  block 2 (d-g)  The apparent RMSE advantage over operational ECMWF IFS at 25-45
-                 days is NOT a skill claim and is explicitly withdrawn here.
-                 d  RMSE ranks forecast ACTIVITY: climatology < our ensemble mean
-                    < IFS < persistence is exactly the anomaly-amplitude ordering.
-                 e  Damping our own forecast toward the ensemble mean lowers its
-                    RMSE monotonically while adding no information at all.
-                 f  Under the amplitude-invariant ACC the ordering reverses: IFS
-                    and even persistence are ahead of us on Z500.
-                 g  Per-variable ACC at 30 days — only Q700 is a genuine win.
+  block 2 (d-g)  RMSE and ACC against ECMWF IFS (S2S), persistence and the
+                 1979-2018 climatology, 24 initial conditions of 2022.
+                 d  RMSE orders forecasts by anomaly amplitude: climatology < the
+                    ensemble mean < IFS < persistence.
+                 e  Damping the forecast anomaly toward the ensemble mean lowers
+                    its RMSE monotonically while adding no information.
+                 f  Z500 ACC about the 1979-2018 climatology against lead.
+                 g  ACC at 30 days by variable; every value is below 0.11.
 
 Merges the plotting logic of scripts/plot_phase2_figures.py (phase2_calibration)
 and scripts/plot_s2s_honest.py (gen_fig_s2s_honest) into one main figure. Those
 scripts are left untouched; other work depends on them.
 
-Reads ensemble_gen_cal.npz (calibration + damping demo) and the S2S verification
-table written by scripts/compare_generative_vs_s2s.py — the 24-IC x 8-member
-comparison, one canonical file at scripts/paths.py:S2S_JSON (by default
-$PSF/gen_vs_s2s_acc.json).
+Reads ensemble_gen_cal.npz (calibration + damping demo) and gen_vs_s2s_acc.json
+(the 24-IC x 8-member S2S comparison).
 
 Drawn at true final size — Nature Portfolio double column, 180 x 168 mm — so the
 type sizes in npj_style are the sizes that reach the page.
@@ -43,8 +39,10 @@ matplotlib.use("Agg")
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import npj_style as npj
-from paths import PSF, NORM_DIR, S2S_JSON
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # scripts/ (paths.py)
+from paths import NORM_DIR, PSF, S2S_JSON  # noqa
+NORM = NORM_DIR
 NPZ = PSF / "ensemble_gen_cal.npz"
 JS = S2S_JSON
 OUT = PSF / "gen_fig5_forecast.png"
@@ -53,15 +51,15 @@ G = 9.80665
 LEADS_CAL = [1, 3, 7, 14, 30, 60, 90]
 LEADS_S2S = [25, 30, 35, 40, 45]
 
-# calibration block: one colour per verified field
+# calibration block: one color per verified field
 VARS = {"geopotential_500": ("Z500", 1 / (10 * G)),
         "2m_temperature": ("T2m", 1.0),
         "mean_sea_level_pressure": ("MSLP", 0.01)}
-VC = ["#2166ac", "#4d9221", "#762a83"]
+VC = ["#A63A00", "#D55E00", "#F4A582"]          # one hue (generative ensemble), one shade per field
+VM = ["o", "s", "^"]
 
-# comparison block: one colour per forecast system
-C = {"gen": "#2166ac", "ifs": "#b2182b", "clim": "#777777",
-     "pers": "#f1a340", "mem": "#8c6bb1"}
+# comparison block: one color per forecast system
+C = {"gen": npj.GEN, "ifs": npj.IFS, "clim": npj.CLIM, "pers": npj.PERS, "mem": npj.GEN_LIGHT}
 LAB = {"geopotential_500": "Z500", "temperature_850": "T850",
        "mean_sea_level_pressure": "MSLP", "specific_humidity_700": "Q700"}
 
@@ -76,8 +74,8 @@ DX3, DX2 = -0.128, -0.075
 # Laid out in millimetres from the top of a 168 mm canvas, then converted to
 # figure fractions. Doing the arithmetic in mm is what keeps the two row gaps
 # (which have to hold tick labels, an axis label and the next row's panel
-# letters) honest at this density.
-H_MM = 168.0
+# letters) legible at this density.
+H_MM = 152.0
 
 
 def _y(mm: float) -> float:
@@ -85,9 +83,9 @@ def _y(mm: float) -> float:
     return 1.0 - mm / H_MM
 
 
-ROW1 = (_y(9.0), _y(43.0))      # calibration axes
-ROW2 = (_y(65.5), _y(99.5))     # RMSE / damping axes
-ROW3 = (_y(115.5), _y(149.5))   # ACC axes
+ROW1 = (_y(6.0), _y(40.0))      # calibration axes
+ROW2 = (_y(55.0), _y(89.0))     # RMSE / damping axes
+ROW3 = (_y(104.0), _y(138.0))   # ACC axes
 HDR_A, HDR_B = _y(3.6), _y(60.0)
 FOOT = _y(167.0)   # bottom edge of the two-line provenance footnote
 
@@ -139,146 +137,115 @@ def _logleads(ax):
 
 
 def panel_spread_skill(ax, S):
-    for vk, c in zip(VARS, VC):
+    ax.axhline(1.0, color="0.5", ls="--", lw=0.5)
+    for vk, c, mk in zip(VARS, VC, VM):
         s = S[vk]
-        ax.plot(s["leads"], s["ss"], "-o", color=c, lw=LW, ms=MS, label=s["lab"])
-    ax.axhline(1.0, color="k", ls=":", lw=0.8, label="calibrated")
+        ax.plot(s["leads"], s["ss"], "-", marker=mk, color=c, lw=LW, ms=MS, label=s["lab"])
     ax.set_ylim(0, 2.75)
     _logleads(ax)
-    ax.set_xlabel("forecast lead (days)", labelpad=2)
-    ax.set_ylabel("spread / ens-mean RMSE", labelpad=2)
-    ax.legend(loc="upper right", ncol=2, columnspacing=0.8, handlelength=1.3,
-              fontsize=npj.FS_SMALL, borderpad=0.15, labelspacing=0.3,
-              handletextpad=0.4)
-    npj.panel(ax, "a", dx=DX3, title="spread–skill ratio")
+    ax.set_xlabel("Forecast lead (days)")
+    ax.set_ylabel("Spread / ensemble-mean RMSE")
+    ax.legend(loc="upper right", handlelength=1.3)
+    npj.panel(ax, "a", dx=DX3, title="Spread–skill ratio")
 
 
 def panel_crps(ax, S):
-    for vk, c in zip(VARS, VC):
+    ax.axhline(1.0, color="0.5", ls="--", lw=0.5)
+    for vk, c, mk in zip(VARS, VC, VM):
         s = S[vk]
         ax.plot(s["leads"], np.array(s["crps"]) / max(s["crps"][-1], 1e-9),
-                "-o", color=c, lw=LW, ms=MS, label=s["lab"])
-    ax.axhline(1.0, color="k", ls=":", lw=0.8)
+                "-", marker=mk, color=c, lw=LW, ms=MS, label=s["lab"])
     ax.set_ylim(0.80, 1.62)
     _logleads(ax)
-    ax.set_xlabel("forecast lead (days)", labelpad=2)
-    ax.set_ylabel("CRPS (rel. day 90)", labelpad=2)
-    ax.legend(loc="upper right", ncol=3, columnspacing=0.7, handlelength=1.1,
-              fontsize=npj.FS_SMALL, borderpad=0.15, handletextpad=0.4)
-    npj.panel(ax, "b", dx=DX3, title="CRPS saturates")
+    ax.set_xlabel("Forecast lead (days)")
+    ax.set_ylabel("CRPS relative to day 90")
+    ax.legend(loc="upper right", handlelength=1.3)
+    npj.panel(ax, "b", dx=DX3, title="CRPS against lead")
 
 
 def panel_rank(ax, S):
     s = S["geopotential_500"]
     M = s["M"]
-    wdt = 0.28
-    for i, (L, c) in enumerate(zip([7, 30, 90], ["#c6dbef", "#6baed6", "#2166ac"])):
+    for L, c in zip([7, 30, 90], ["#F4B183", "#D55E00", "#7F2704"]):
         if L in s["ranks"]:
-            ax.bar(np.arange(M + 1) + i * wdt, s["ranks"][L], width=wdt, color=c,
-                   label=f"{L} d")
-    ax.axhline(1.0 / (M + 1), color="k", ls=":", lw=0.8)
-    rt = np.arange(0, M + 1, 4)
-    ax.set_xticks(rt + wdt)
-    ax.set_xticklabels([str(int(r)) for r in rt])
-    ax.set_xlabel("rank of truth among members", labelpad=2)
-    ax.set_ylabel("frequency", labelpad=2)
+            ax.step(np.arange(M + 1), s["ranks"][L], where="mid", color=c, lw=1.0, label=f"Day {L}")
+    ax.axhline(1.0 / (M + 1), color="0.5", ls="--", lw=0.5)
+    ax.set_xticks(np.arange(0, M + 1, 4))
+    ax.set_xlim(-0.5, M + 0.5)
+    ax.set_xlabel("Rank of ERA5 among members")
+    ax.set_ylabel("Frequency")
     ax.set_ylim(0, 0.145)
-    ax.legend(loc="upper right", ncol=3, columnspacing=0.7, handlelength=0.9,
-              fontsize=npj.FS_SMALL, borderpad=0.15, handletextpad=0.4)
+    ax.legend(loc="upper right", ncol=3, columnspacing=0.7, handlelength=1.1)
     npj.panel(ax, "c", dx=DX3, title="Z500 rank histogram")
 
 
 # ------------------------------------------------------------- RMSE / ACC block
 def panel_rmse(ax, get):
-    for k, lab, col in [("clim_rmse", "climatology", C["clim"]),
-                        ("ens_rmse", "generative ens-mean", C["gen"]),
-                        ("ifs_rmse", "ECMWF IFS", C["ifs"]),
-                        ("pers_rmse", "persistence", C["pers"])]:
-        ax.plot(LEADS_S2S, get(k), "-o", color=col, lw=LW, ms=MS, label=lab)
+    for k, lab, col, lw in [("clim_rmse", "Climatology", C["clim"], LW), ("pers_rmse", "Persistence", C["pers"], LW),
+                            ("ifs_rmse", "ECMWF IFS", C["ifs"], LW), ("ens_rmse", "Generative ensemble mean", C["gen"], 1.4)]:
+        ax.plot(LEADS_S2S, get(k), "-o", color=col, lw=lw, ms=MS, label=lab)
     ax.set_xticks(LEADS_S2S)
     ax.set_xlim(23.5, 46.5)
-    ax.set_ylim(840, 1330)
-    ax.set_xlabel("lead (days)", labelpad=2)
-    ax.set_ylabel("Z500 RMSE (m² s⁻²)", labelpad=2)
-    # The curves split into a low pair (climatology, ensemble; max 950) and a high
-    # pair (IFS, persistence; min 1115), leaving a clear horizontal band across the
-    # whole panel. Two columns keep the legend inside it.
-    ax.legend(loc="center", bbox_to_anchor=(0.5, 0.39), ncol=2,
-              fontsize=npj.FS_SMALL, borderpad=0.15, labelspacing=0.3,
-              columnspacing=0.9, handlelength=1.3, handletextpad=0.4)
-    # note sits above the IFS/persistence pair on the left, clear of every curve
-    ax.text(0.98, 0.97, "lower = less active, not more skilful",
-            transform=ax.transAxes, fontsize=npj.FS_SMALL, color="0.35",
-            ha="right", va="top", style="italic")
-    npj.panel(ax, "d", dx=DX2, title="RMSE ranks by activity")
+    ax.set_ylim(760, 1330)
+    ax.set_xlabel("Lead (days)")
+    ax.set_ylabel("Z500 RMSE (m$^{2}$ s$^{-2}$)")
+    ax.legend(loc="center", bbox_to_anchor=(0.5, 0.42), ncol=2, columnspacing=0.9, handlelength=1.3)
+    npj.panel(ax, "d", dx=DX2, title="Z500 RMSE, 25–45 days")
 
 
 def panel_damping(ax, e):
     w = np.cos(np.deg2rad(np.linspace(-90, 90, 120)))
     w /= w.mean()
     w = w[:, None]
-    zstd = float(np.mean(np.load(NORM_DIR / "normalize_std.npz")["geopotential_500"]))
+    zstd = float(np.mean(np.load(NORM / "normalize_std.npz")["geopotential_500"]))
     alphas = np.linspace(1.0, 0.0, 11)
-    for L, col in [(30, "#2166ac"), (90, "#67a9cf")]:
+    for L, col in [(30, npj.GEN), (90, "#7F2704")]:
         mem = e[f"members_geopotential_500_{L}d"].astype(float)
         tru = e[f"truth_geopotential_500_{L}d"].astype(float)
         base = mem.mean(0)
         m0 = mem[0]
         r = [math.sqrt(((((base + a * (m0 - base)) - tru) ** 2) * w).mean()) * zstd / (10 * G)
              for a in alphas]
-        ax.plot(alphas, r, "-o", color=col, lw=LW, ms=2.4, label=f"lead {L} d")
+        ax.plot(alphas, r, "-o", color=col, lw=LW, ms=2.4, label=f"Day {L}")
     ax.invert_xaxis()
     ax.set_ylim(8.6, 13.9)
-    ax.set_xlabel("forecast anomaly amplitude α   (1 = full, 0 = fully damped)",
-                  labelpad=2)
-    ax.set_ylabel("Z500 RMSE (dam)", labelpad=2)
-    ax.legend(loc="lower left", fontsize=npj.FS_SMALL, borderpad=0.15,
-              labelspacing=0.3, handlelength=1.3, handletextpad=0.4)
-    # both curves fall away to the right, so the top-right corner is empty
-    ax.text(0.98, 0.97, "no information added", transform=ax.transAxes,
-            fontsize=npj.FS_SMALL, color="0.35", ha="right", va="top", style="italic")
-    npj.panel(ax, "e", dx=DX2, title="damping alone lowers RMSE")
+    ax.set_xlabel("Member anomaly amplitude α (1, full member; 0, ensemble mean)")
+    ax.set_ylabel("Z500 RMSE (dam)")
+    ax.legend(loc="lower left", handlelength=1.3)
+    npj.panel(ax, "e", dx=DX2, title="RMSE of a damped member")
 
 
 def panel_acc(ax, get):
-    ax.axhline(0, color="0.6", lw=0.5, ls=":")
-    for k, lab, col in [("acc_ens", "generative ens-mean", C["gen"]),
-                        ("acc_mem", "generative member", C["mem"]),
-                        ("acc_ifs", "ECMWF IFS", C["ifs"]),
-                        ("acc_pers", "persistence", C["pers"])]:
-        ax.plot(LEADS_S2S, get(k), "-o", color=col, lw=LW, ms=MS, label=lab)
+    ax.axhline(0, color="0.6", lw=0.5)
+    for k, lab, col, ls, lw in [("acc_pers", "Persistence", C["pers"], "-", LW), ("acc_ifs", "ECMWF IFS", C["ifs"], "-", LW),
+                                ("acc_mem", "Generative member", C["gen"], "--", LW),
+                                ("acc_ens", "Generative ensemble mean", C["gen"], "-", 1.4)]:
+        ax.plot(LEADS_S2S, get(k), ls, marker="o", color=col, lw=lw, ms=MS, label=lab)
     ax.set_xticks(LEADS_S2S)
     ax.set_xlim(23.5, 46.5)
-    ax.set_ylim(0, 0.40)
-    ax.set_xlabel("lead (days)", labelpad=2)
-    ax.set_ylabel("Z500 ACC", labelpad=2)
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, 1.03), ncol=2,
-              fontsize=npj.FS_SMALL, borderpad=0.15, columnspacing=0.8,
-              handlelength=1.2, handletextpad=0.4, labelspacing=0.3)
-    npj.panel(ax, "f", dx=DX2, title="ACC reverses the ranking")
+    ax.set_ylim(-0.08, 0.16)
+    ax.set_xlabel("Lead (days)")
+    ax.set_ylabel("Z500 anomaly correlation")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, 1.03), ncol=2, columnspacing=0.8, handlelength=1.6)
+    npj.panel(ax, "f", dx=DX2, title="Z500 ACC, 25–45 days")
 
 
 def panel_acc_bars(ax, d):
     names = list(LAB.keys())
     x = np.arange(len(names))
-    wdt = 0.24
-    for i, (k, lab, col) in enumerate([("acc_ens", "generative", C["gen"]),
-                                       ("acc_ifs", "ECMWF IFS", C["ifs"]),
-                                       ("acc_pers", "persistence", C["pers"])]):
+    ax.axhline(0, color="0.6", lw=0.5)
+    for i, (k, lab, col) in enumerate([("acc_pers", "Persistence", C["pers"]), ("acc_ifs", "ECMWF IFS", C["ifs"]),
+                                       ("acc_ens", "Generative ensemble mean", C["gen"])]):
         vals = [d["mean"]["720"][n].get(k) or 0 for n in names]
-        ax.bar(x + i * wdt, vals, width=wdt, color=col, label=lab)
-    ax.set_xticks(x + wdt)
+        ax.plot(x + (i - 1) * 0.18, vals, "o", color=col, ms=3.6, mec="white", mew=0.4, label=lab, zorder=3)
+    ax.set_xticks(x)
     ax.set_xticklabels([LAB[n] for n in names])
-    ax.set_xlim(-0.45, len(names) - 0.30)
-    ax.set_ylabel("ACC at 30-day lead", labelpad=2)
-    ax.axhline(0, color="k", lw=0.5)
-    ax.set_ylim(0, 0.40)
-    # the tallest bar over Z500/T850/MSLP is 0.24, so upper-left is clear
-    ax.legend(loc="upper left", ncol=1, fontsize=npj.FS_SMALL, borderpad=0.15,
-              handlelength=1.0, handletextpad=0.4, labelspacing=0.3)
-    # no annotation here — the panel title already names the one genuine win, and
-    # anything above the Q700 group either clips the axes top or the bar itself
-    npj.panel(ax, "g", dx=DX2, title="only Q700 is a genuine win")
+    ax.set_xlim(-0.5, len(names) - 0.5)
+    ax.set_ylabel("Anomaly correlation, day 30")
+    ax.set_ylim(-0.02, 0.16)
+    ax.set_yticks([0, 0.05, 0.10, 0.15])
+    ax.legend(loc="upper left", handlelength=0.8)
+    npj.panel(ax, "g", dx=DX2, title="ACC at 30 days by variable")
 
 
 # ------------------------------------------------------------------------ main
@@ -317,25 +284,7 @@ def main():
     panel_acc_bars(axG, d)
 
     axes = (axA, axB, axC, axD, axE, axF, axG)
-    for ax in axes:
-        ax.tick_params(length=1.8, pad=1.5)
     npj.despine(*axes)
-
-    # Block headers. These carry the argument: a reader who reads nothing but the
-    # two grey lines still cannot come away thinking we claim to beat IFS.
-    fig.text(0.062, HDR_A,
-             "The ensemble is calibrated",
-             ha="left", va="baseline", fontsize=npj.FS_BODY, color="0.15",
-             fontweight="bold")
-    fig.text(0.062, HDR_B,
-             "At 25–45 days RMSE ranks forecast activity, not skill — "
-             "no skill claim against IFS is made",
-             ha="left", va="baseline", fontsize=npj.FS_BODY, color="0.15",
-             fontweight="bold")
-
-    # Two lines: at 6 pt a single line of this text is ~200 characters, which runs
-    # past both edges of the 180 mm canvas and makes bbox_inches="tight" enlarge
-    # the page instead of cropping it.
 
     npj.save(fig, OUT)
 

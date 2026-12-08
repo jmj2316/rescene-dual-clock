@@ -18,24 +18,25 @@ rather than inferred. The slow-clock and perturbation terms are measured in the
 same units so the budget closes.
 """
 from __future__ import annotations
-import argparse, math, os
+import argparse, math, os, random
 from pathlib import Path
 
 import numpy as np
 import torch
 from torchvision.transforms import transforms
 
-ROOT = Path(__file__).resolve().parent.parent
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # scripts/ (paths.py)
+from paths import DATA_DIR, NORM_DIR, PSF, ROOT  # noqa
 import sys
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from paths import DATA_DIR, NORM_DIR, PSF  # noqa
 from analog_lrf.config import DEFAULT_EMA050, MODEL_VARIABLES  # noqa
 from stormer.data.iterative_dataset import get_data_given_path  # noqa
 from stormer.models.hub.rescene_longterm import ResceneSimulator  # noqa
 from train_rescene_longterm import _doy_from_file_idx, _parse_stem, load_frozen_trunk  # noqa
 from infer_rescene_longterm import _build_train_index, _doy_clim_norm  # noqa
 from train_rescene_generative import SpectralGenHead  # noqa
+
 
 G = 9.80665
 
@@ -66,14 +67,19 @@ def main():
     ap.add_argument("--pert_rho", type=float, default=0.9)
     ap.add_argument("--pert_kcut", type=int, default=20)
     ap.add_argument("--pert_scale", type=float, default=1.0)
-    ap.add_argument("--mid_damp", type=float, default=0.55)
-    ap.add_argument("--var_scale", default="2m_temperature=0.70,mean_sea_level_pressure=2.7")
-    ap.add_argument("--out", default=str(PSF / "spectral_flux.npz"))
+    ap.add_argument("--mid_damp", type=float, default=0.54)
+    ap.add_argument("--var_scale", default="2m_temperature=0.70,mean_sea_level_pressure=2.8")
+    ap.add_argument("--energy_of", choices=["full", "anomaly"], default="anomaly",
+                    help="'full' = band energy of the full field (original, includes the stationary part, "
+                         "which is 87-100%% of the energy at k>=20); 'anomaly' = of (field - calendar clim)")
+    ap.add_argument("--out", default="")
     ap.add_argument("--device", default="cuda")
     args = ap.parse_args()
 
     device = args.device
-    torch.manual_seed(0)
+    torch.manual_seed(0); random.seed(0)   # _doy_clim_norm shuffles donor years with the global RNG
+    if not args.out:
+        args.out = str(PSF / ("spectral_flux_anom.npz" if args.energy_of == "anomaly" else "spectral_flux.npz"))
     variables = list(MODEL_VARIABLES)
     jz = variables.index("geopotential_500")
     mean = np.concatenate([np.load(os.path.join(args.norm_dir, "normalize_mean.npz"))[v] for v in variables]).astype(np.float32)
@@ -144,11 +150,12 @@ def main():
             x_next = x_slow + args.pert_scale * vscale * pert
 
             if t >= args.spinup_days * 4:
-                z0 = x_before[:, jz] * zs
+                off = climB[:, jz] if args.energy_of == "anomaly" else 0.0   # same offset for every term
+                z0 = (x_before[:, jz] - off) * zs
                 e0 = band_energy(z0, bins, nb, w)
-                e_tr = band_energy(y_trunk[:, jz] * zs, bins, nb, w)
-                e_sl = band_energy(x_slow[:, jz] * zs, bins, nb, w)
-                e_tot = band_energy(x_next[:, jz] * zs, bins, nb, w)
+                e_tr = band_energy((y_trunk[:, jz] - off) * zs, bins, nb, w)
+                e_sl = band_energy((x_slow[:, jz] - off) * zs, bins, nb, w)
+                e_tot = band_energy((x_next[:, jz] - off) * zs, bins, nb, w)
                 acc["trunk"] += (e_tr - e0).mean(0).cpu().numpy()
                 acc["slow"] += (e_sl - e_tr).mean(0).cpu().numpy()
                 acc["pert"] += (e_tot - e_sl).mean(0).cpu().numpy()

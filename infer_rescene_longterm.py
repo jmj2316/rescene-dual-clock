@@ -46,6 +46,20 @@ def _build_train_index(train_dir: str) -> Dict[int, Dict[int, str]]:
     return by_year
 
 
+_CLEAN_CLIM = None
+
+
+def _clean_clim():
+    """Precomputed calendar climatology (scripts/build_clean_clim.py), if CLEAN_CLIM_FILE is set."""
+    global _CLEAN_CLIM
+    p = os.environ.get("CLEAN_CLIM_FILE")
+    if not p:
+        return None
+    if _CLEAN_CLIM is None:
+        _CLEAN_CLIM = np.load(p, mmap_mode="r")
+    return _CLEAN_CLIM
+
+
 def _doy_clim_norm(
     by_year: Dict[int, Dict[int, str]],
     file_idx: int,
@@ -54,7 +68,13 @@ def _doy_clim_norm(
     exclude_year: Optional[int] = None,
     n_pick: int = 4,
 ) -> torch.Tensor:
-    """Mean of same calendar file_idx from other years (cheap DOY clim in norm space)."""
+    """Mean of same calendar file_idx from other years (cheap DOY clim in norm space).
+
+    With CLEAN_CLIM_FILE set, returns the precomputed 1979-2018 mean of that calendar slot instead
+    (exclude_year / n_pick are then ignored: the file already excludes 2019 and later)."""
+    cc = _clean_clim()
+    if cc is not None:
+        return torch.from_numpy(np.array(cc[int(file_idx) % cc.shape[0]]))
     picks = []
     years = [y for y in by_year if y != exclude_year]
     random.shuffle(years)

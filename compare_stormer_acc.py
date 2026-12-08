@@ -1,4 +1,4 @@
-"""Shared eval helpers for Stormer / Stormbreaker5 comparison scripts."""
+"""Shared eval helpers for Stormer / Sonny comparison scripts."""
 
 from __future__ import annotations
 

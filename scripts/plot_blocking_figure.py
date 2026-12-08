@@ -3,7 +3,7 @@
 deterministic run as the pre-generative reference).
 
 Atmospheric blocking is a demanding test: it requires persistent, large-amplitude
-quasi-stationary ridges — exactly the behaviour a climatology-anchored emulator
+quasi-stationary ridges — exactly the behavior a climatology-anchored emulator
 destroys. Tibaldi-Molteni style 2-D index: at each longitude, a day is blocked if
 the Z500 meridional gradient south of 60N is positive (GHGS>0) and the gradient
 north of it is strongly negative (GHGN < -1 dam/deg), averaged over +/-5 deg

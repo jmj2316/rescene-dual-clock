@@ -1,11 +1,11 @@
 """
-Stormbreaker5 — adaLN-conditioned StepsNet backbone (split-width embedding + two-stage transformers).
+Sonny — adaLN-conditioned StepsNet backbone (split-width embedding + two-stage transformers).
 
-Checkpoint layout matches :class:`Stormbreaker5B` in ``stormbreaker5_b.py``.
+Checkpoint layout matches :class:`SonnyB` in ``sonny_b.py``.
 YAML files may include ``use_cnn_head`` / ``cnn_head_channels``; EMA epoch-050 weights
 use the linear ``FinalLayer`` only (no Conv head tensors in ``head.*``), so those flags are ignored.
 
-Also exposes building blocks reused by ``stormbreaker5_no_adaln``.
+Also exposes building blocks reused by ``sonny_no_adaln``.
 """
 
 from __future__ import annotations
@@ -14,20 +14,20 @@ from typing import List, Sequence, Tuple, Union
 
 import torch
 
-from .stormbreaker5_b import (
+from .sonny_b import (
     MemEffAttention,
-    Stormbreaker5B,
+    SonnyB,
     TimestepEmbedder,
     VariableAwareEmbedding,
     _classify_variables,
 )
 
 
-class Stormbreaker5(Stormbreaker5B):
+class Sonny(SonnyB):
     """
     Canonical class name for configs and Hugging Face–compatible ``Sonny`` (subclass).
 
-    Implements encoding hooks used by ``stormbreaker5_flow.Stormbreaker5FeatureExtractor``
+    Implements encoding hooks used by ``sonny_flow.SonnyFeatureExtractor``
     (``forward_encode_with_intermediates``, ``decode_from_y2``).
     """
 
@@ -130,8 +130,8 @@ class Stormbreaker5(Stormbreaker5B):
 
 
 __all__ = [
-    "Stormbreaker5",
-    "Stormbreaker5B",
+    "Sonny",
+    "SonnyB",
     "MemEffAttention",
     "TimestepEmbedder",
     "VariableAwareEmbedding",

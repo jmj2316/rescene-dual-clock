@@ -35,7 +35,7 @@ lightning_logs/
 tensorboard/
 events.out.tfevents.*
 
-# ---- figures / derived artefacts ----
+# ---- figures / derived artifacts ----
 *.png
 *.pdf
 *.jpg

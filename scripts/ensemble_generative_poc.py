@@ -20,11 +20,11 @@ import numpy as np
 import torch
 from torchvision.transforms import transforms
 
-ROOT = Path(__file__).resolve().parents[1]
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # scripts/ (paths.py)
+from paths import DATA_DIR, NORM_DIR, PSF, ROOT  # noqa
 import sys
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from paths import DATA_DIR, NORM_DIR, PSF  # noqa
 from analog_lrf.config import DEFAULT_EMA050, MODEL_VARIABLES  # noqa
 from stormer.data.iterative_dataset import get_data_given_path  # noqa
 from stormer.models.hub.rescene_longterm import ResceneSimulator  # noqa
@@ -67,6 +67,9 @@ def main():
     ap.add_argument("--out", default="")
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--seed", type=int, default=0)
+    # number of donor years averaged into the nudge-target climatology (4 = historical default; the
+    # target then carries ~1/4 of a weather anomaly as sampling noise)
+    ap.add_argument("--clim_pick", type=int, default=4)
     args = ap.parse_args()
 
     device = args.device
@@ -140,7 +143,7 @@ def main():
             doy = torch.full((B,), ((doy0 - 1.0 + (t + 1) * 6.0 / 24.0) % 365.25) + 1.0, device=device)
             tgt_fi = fi0 + t + 1
             if tgt_fi not in clim_cache:
-                clim_cache[tgt_fi] = _doy_clim_norm(train_index, tgt_fi, variables, transform, exclude_year=args.year)
+                clim_cache[tgt_fi] = _doy_clim_norm(train_index, tgt_fi, variables, transform, exclude_year=args.year, n_pick=args.clim_pick)
             clim = clim_cache[tgt_fi].to(device).unsqueeze(0).repeat(B, 1, 1, 1)
             x, _ = model.step(x, variables, doy=doy, lead_hours=lead, clim=clim,
                               analog_boundary=None, interval_hours=6.0)

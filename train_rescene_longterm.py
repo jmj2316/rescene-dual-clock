@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Train Rescene slow corrector on frozen Stormbreaker5 EMA-050.
+Train Rescene slow corrector on frozen Sonny EMA-050.
 
 Example (run from the repository root, single GPU)::
 
@@ -44,7 +44,7 @@ from stormer.models.hub.rescene_longterm import (
     spectral_lock_loss,
     weighted_mse,
 )
-from stormer.models.hub.stormbreaker5 import Stormbreaker5
+from stormer.models.hub.sonny import Sonny
 
 
 def _parse_stem(path: str) -> Tuple[int, int]:
@@ -175,8 +175,8 @@ def collate(batch):
     }
 
 
-def load_frozen_trunk(ema_pth: str, variables: List[str], device: torch.device) -> Stormbreaker5:
-    net = Stormbreaker5(
+def load_frozen_trunk(ema_pth: str, variables: List[str], device: torch.device) -> Sonny:
+    net = Sonny(
         variables=variables,
         in_img_size=[120, 240],
         patch_size=2,

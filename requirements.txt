@@ -10,7 +10,7 @@ torch                 # everything
 torchvision           # torchvision.transforms.Normalize only
 numpy
 
-# --- backbone dependencies (stormer/models/hub/stormbreaker5_b.py, weather_embedding.py) ---
+# --- backbone dependencies (stormer/models/hub/sonny_b.py, weather_embedding.py) ---
 timm                  # timm.models.vision_transformer: PatchEmbed, trunc_normal_, Mlp
 xformers              # xformers.ops.memory_efficient_attention, unbind  -- CUDA-only, hard requirement
 
@@ -20,7 +20,11 @@ xarray                # compare_stormer_acc.py  (WeatherBench-2 climatology NetC
 netcdf4               # xarray NetCDF backend for the climatology file
 pyyaml                # analog_lrf/config.py: load_config()
 
+# --- statistics ---
+scipy                 # scipy.stats.t in plot_fig4_climate (trend CI)
+
 # --- figures ---
 matplotlib
 cartopy               # map projections in plot_fig4_climate / plot_skill_vs_climatology /
                       # plot_generative_climate_figures / plot_rescene_architecture
+#   figure text is set in Liberation Sans (scripts/npj_style.py falls back to DejaVu Sans if it is missing)

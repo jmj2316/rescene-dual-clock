@@ -182,13 +182,13 @@ def main():
 
     np.savez_compressed(args.out, mode=args.mode, days=args.days, ics=np.array(ics),
                         trunk=out["trunk"], dual=out["dual"], era5=out["era5"], pc_sd=float(epc.std()))
-    # normalised decay
+    # normalized decay
     for k in ("era5", "trunk", "dual"):
         a = out[k]
         r = a / a[:, :1]
         m = np.nanmean(r, 0)
         tau = next((d for d in range(m.size) if m[d] < 1 / np.e), None)
-        print(f"{k:6s}: normalised index day0 {m[0]:.2f} d5 {m[min(5,m.size-1)]:.2f} "
+        print(f"{k:6s}: normalized index day0 {m[0]:.2f} d5 {m[min(5,m.size-1)]:.2f} "
               f"d10 {m[min(10,m.size-1)]:.2f} d30 {m[-1]:.2f} | e-folding {tau} d", flush=True)
     print(f"wrote {args.out}", flush=True)
 

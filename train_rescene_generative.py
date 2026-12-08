@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Phase 2 — LEARNED generative residual for the Rescene (energy-score / CRPS).
 
-Frozen: the Stormbreaker-5 trunk AND the trained deterministic slow-clock
+Frozen: the Sonny trunk AND the trained deterministic slow-clock
 corrector (they give the stable, climatology-locked ensemble MEAN). Trainable: a
 small stochastic GenHead g(x_det, z) that maps a noise field z to a NOVEL
 correction, producing an ensemble x_m = x_det + g(x_det, z_m). Trained with the
